@@ -19,27 +19,24 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Publish self-contained portable build
-        run: dotnet publish PBrowser.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
-
-      - name: Download Evergreen WebView2 Bootstrapper (best effort)
-        shell: pwsh
-        run: |
-          try {
-            Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124701' -OutFile publish\MicrosoftEdgeWebView2Setup.exe
-          } catch {
-            Write-Warning "Bootstrapper download failed: $_"
-          }
+        run: dotnet publish PBrowser.csproj -c Release -r win-x64 --self-contained true -o publish
 
       - name: Assemble portable folder
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path dist\PBrowser | Out-Null
-          Copy-Item publish\PBrowser.exe dist\PBrowser\
-          if (Test-Path publish\MicrosoftEdgeWebView2Setup.exe) {
-            Copy-Item publish\MicrosoftEdgeWebView2Setup.exe dist\PBrowser\
-          }
+          Copy-Item -Path publish\* -Destination dist\PBrowser -Recurse
           Copy-Item README.md dist\PBrowser\
           Copy-Item -Recurse assets dist\PBrowser\assets
+
+      - name: Download Evergreen WebView2 Bootstrapper (best effort)
+        shell: pwsh
+        run: |
+          try {
+            Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124701' -OutFile dist\PBrowser\MicrosoftEdgeWebView2Setup.exe
+          } catch {
+            Write-Warning "Bootstrapper download failed: $_"
+          }
 
       - name: Zip artifact
         shell: pwsh

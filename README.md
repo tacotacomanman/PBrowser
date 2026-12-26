@@ -26,10 +26,16 @@ user-writable folder such as `%LOCALAPPDATA%\PBrowser`; no installer, no admin.
 ## Run
 
 1. Unzip `PBrowser-win-x64-portable.zip` into a folder you can run programs from, e.g.
-   `%LOCALAPPDATA%\PBrowser`.
+   `%LOCALAPPDATA%\PBrowser`. Keep all files from the zip in the same folder — `PBrowser.exe`
+   uses the DLLs beside it.
 2. Double-click `PBrowser.exe`. No admin prompt.
 3. If WebView2 is not already on the machine, run `MicrosoftEdgeWebView2Setup.exe` first (it
    installs the Evergreen WebView2 Runtime per user; no admin required).
+
+If PBrowser does not start, check `PBrowser-startup.log` in the same folder as `PBrowser.exe`
+(or in `%LOCALAPPDATA%\PBrowserData` when the program folder is read-only). A fatal startup error
+also opens a dialog with the details. If the program folder is read-only, profiles are stored in
+`%LOCALAPPDATA%\PBrowserData` automatically.
 
 The **≡** menu (top right) opens *Network & trust* settings, *Connection diagnostics*,
 *Clear this profile's session* and *Exit*. The mode chip left of the menu toggles
