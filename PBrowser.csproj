@@ -8,10 +8,15 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>PBrowser</AssemblyName>
     <RootNamespace>PBrowser</RootNamespace>
-    <Version>0.3.0</Version>
-    <PublishSingleFile>false</PublishSingleFile>
+    <Version>0.4.0</Version>
+    <AssemblyTitle>Vela</AssemblyTitle>
+    <Product>Vela</Product>
+    <Description>Fast portable browser</Description>
+    <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -23,6 +28,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="assets\cacert.pem" LogicalName="PBrowser.assets.cacert.pem" />
+    <EmbeddedResource Include="assets\MicrosoftEdgeWebView2Setup.exe"
+                      Condition="Exists('assets\MicrosoftEdgeWebView2Setup.exe')"
+                      LogicalName="PBrowser.assets.WebView2Bootstrapper.exe" />
   </ItemGroup>
 
 </Project>

@@ -13,21 +13,55 @@ internal static class Program
     private static void Main()
     {
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-        Application.ThreadException += (_, e) => ReportFatal("PBrowser error", e.Exception);
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => ReportFatal("PBrowser fatal error", e.ExceptionObject as Exception);
+        Application.ThreadException += (_, e) => ReportFatal("Vela error", e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => ReportFatal("Vela fatal error", e.ExceptionObject as Exception);
 
         try
         {
             BaseDir = ResolveDataDirectory();
-            Log("Starting PBrowser from " + AppContext.BaseDirectory);
+            Log("Starting Vela from " + AppContext.BaseDirectory);
             ApplicationConfiguration.Initialize();
             Log("Application initialized");
+            EnsureWebView2Runtime();
             Application.Run(new MainForm(BaseDir));
         }
         catch (Exception ex)
         {
-            ReportFatal("PBrowser could not start", ex);
+            ReportFatal("Vela could not start", ex);
         }
+    }
+
+    private static void EnsureWebView2Runtime()
+    {
+        if (WebView2Runtime.IsAvailable()) return;
+        Log("WebView2 Runtime not detected");
+
+        var answer = MessageBox.Show(
+            "Vela needs the Microsoft WebView2 Runtime, which is missing on this PC.\n\n" +
+            "Install it now for this user? It takes about a minute and does not require administrator rights.",
+            "Vela setup",
+            MessageBoxButtons.OKCancel,
+            MessageBoxIcon.Information);
+        if (answer != DialogResult.OK)
+        {
+            Log("WebView2 installation cancelled by user");
+            return;
+        }
+
+        Log("Installing WebView2 Runtime for current user");
+        if (WebView2Runtime.InstallForCurrentUser(out string error))
+        {
+            Log("WebView2 Runtime installed");
+            return;
+        }
+
+        Log("WebView2 Runtime installation failed: " + error);
+        MessageBox.Show(
+            "Vela could not install the WebView2 Runtime automatically.\n\n" + error +
+            "\n\nInstall the WebView2 Runtime from Microsoft, then start Vela again.",
+            "Vela setup",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Warning);
     }
 
     private static string ResolveDataDirectory()
@@ -39,7 +73,7 @@ internal static class Program
             string probe = Path.Combine(exeDir, "profiles", ".write-test");
             File.WriteAllText(probe, "ok");
             File.Delete(probe);
-            _logPath = Path.Combine(exeDir, "PBrowser-startup.log");
+            _logPath = Path.Combine(exeDir, "Vela-startup.log");
             return exeDir;
         }
         catch
@@ -48,9 +82,9 @@ internal static class Program
             // storing profiles and the startup log under LocalAppData instead.
             string fallback = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "PBrowserData");
+                "VelaData");
             Directory.CreateDirectory(Path.Combine(fallback, "profiles"));
-            _logPath = Path.Combine(fallback, "PBrowser-startup.log");
+            _logPath = Path.Combine(fallback, "Vela-startup.log");
             return fallback;
         }
     }
@@ -73,7 +107,7 @@ internal static class Program
         string detail = ex?.ToString() ?? "Unknown error";
         try
         {
-            string path = _logPath ?? Path.Combine(Path.GetTempPath(), "PBrowser-startup.log");
+            string path = _logPath ?? Path.Combine(Path.GetTempPath(), "Vela-startup.log");
             File.AppendAllText(path, $"[{DateTime.Now:u}] {title}\r\n{detail}\r\n\r\n");
             detail += "\r\n\r\nA log was saved to:\r\n" + path;
         }

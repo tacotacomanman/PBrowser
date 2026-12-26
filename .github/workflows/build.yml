@@ -1,4 +1,4 @@
-name: Build portable browser
+name: Build Vela
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -18,31 +18,36 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Publish self-contained portable build
+      - name: Download WebView2 bootstrapper
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path assets -Force | Out-Null
+          Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124701' -OutFile 'assets\MicrosoftEdgeWebView2Setup.exe'
+          Get-Item 'assets\MicrosoftEdgeWebView2Setup.exe' | Select-Object Name,Length
+
+      - name: Publish single-file Vela.exe
         run: dotnet publish PBrowser.csproj -c Release -r win-x64 --self-contained true -o publish
 
-      - name: Assemble portable folder
+      - name: Prepare download
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Path dist\PBrowser | Out-Null
-          Copy-Item -Path publish\* -Destination dist\PBrowser -Recurse
-          Copy-Item README.md dist\PBrowser\
-          Copy-Item -Recurse assets dist\PBrowser\assets
-
-      - name: Download Evergreen WebView2 Bootstrapper (best effort)
-        shell: pwsh
-        run: |
-          try {
-            Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124701' -OutFile dist\PBrowser\MicrosoftEdgeWebView2Setup.exe
-          } catch {
-            Write-Warning "Bootstrapper download failed: $_"
-          }
-
-      - name: Zip artifact
-        shell: pwsh
-        run: Compress-Archive -Path dist\PBrowser\* -DestinationPath PBrowser-win-x64-portable.zip -Force
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          Copy-Item publish\PBrowser.exe dist\Vela.exe
+          Get-Item dist\Vela.exe | Select-Object Name,Length
 
       - uses: actions/upload-artifact@v4
         with:
-          name: PBrowser-win-x64-portable
-          path: PBrowser-win-x64-portable.zip
+          name: Vela-win-x64
+          path: dist\Vela.exe
+
+      - name: Publish direct download to GitHub Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view latest --repo ${{ github.repository }} 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create latest dist\Vela.exe --repo ${{ github.repository }} --title "Vela latest build" --notes "Automated portable build. Download Vela.exe and double-click it. No installer and no admin required." --latest
+          } else {
+            gh release upload latest dist\Vela.exe --repo ${{ github.repository }} --clobber
+          }

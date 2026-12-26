@@ -1,10 +1,8 @@
 # Vela
 
-Fast, modern portable Windows browser shell (WebView2 / Chromium) with two isolated trust profiles,
-built-in DoH/DoT resolution, proxy/PAC overrides and connection diagnostics. Runs from any
-user-writable folder such as `%LOCALAPPDATA%\PBrowser`; no installer, no admin.
-
-The executable is still `PBrowser.exe`, so existing folders and shortcuts keep working.
+Fast, modern portable Windows browser (WebView2 / Chromium) with two isolated trust profiles,
+built-in DoH/DoT resolution, proxy/PAC overrides and connection diagnostics. Ships as a single
+portable `Vela.exe`; no installer and no admin.
 
 ## Features
 
@@ -28,17 +26,16 @@ The executable is still `PBrowser.exe`, so existing folders and shortcuts keep w
 
 ## Run
 
-1. Unzip `PBrowser-win-x64-portable.zip` into a folder you can run programs from, e.g.
-   `%LOCALAPPDATA%\PBrowser`. Keep all files from the zip in the same folder — `PBrowser.exe`
-   uses the DLLs beside it.
-2. Double-click `PBrowser.exe`. No admin prompt.
-3. If WebView2 is not already on the machine, run `MicrosoftEdgeWebView2Setup.exe` first (it
-   installs the Evergreen WebView2 Runtime per user; no admin required).
+1. Download **`Vela.exe`** from the repository's Releases page or the latest workflow artifact.
+2. Double-click `Vela.exe`. That's it — there is no installer and no admin prompt.
+3. On first launch, if the Microsoft WebView2 Runtime is missing, Vela offers to install it
+   per-user automatically from the bootstrapper bundled inside the executable. Click **OK** and
+   wait about a minute.
+4. Profiles and the startup log live in a `profiles` folder beside `Vela.exe`; if that folder is
+   read-only, they fall back to `%LOCALAPPDATA%\VelaData`.
 
-If PBrowser does not start, check `PBrowser-startup.log` in the same folder as `PBrowser.exe`
-(or in `%LOCALAPPDATA%\PBrowserData` when the program folder is read-only). A fatal startup error
-also opens a dialog with the details. If the program folder is read-only, profiles are stored in
-`%LOCALAPPDATA%\PBrowserData` automatically.
+If Vela does not start, check `Vela-startup.log` in the same folder as `Vela.exe` (or in
+`%LOCALAPPDATA%\VelaData`). A fatal startup error also opens a dialog with the details.
 
 The **≡** menu (top right) opens *Network & trust* settings, *Connection diagnostics*,
 *Clear this profile's session* and *Exit*. The mode chip left of the menu toggles

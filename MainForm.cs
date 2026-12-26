@@ -253,7 +253,7 @@ public sealed class MainForm : Form
         catch (Exception ex)
         {
             ShowBanner("The WebView2 runtime is missing or could not start (" + ex.Message + "). " +
-                       "Run MicrosoftEdgeWebView2Setup.exe from this folder, then restart " + Theme.AppName + ".", error: true);
+                       "Restart " + Theme.AppName + " to install it automatically, or install WebView2 manually.", error: true);
             throw;
         }
     }
