@@ -49,22 +49,23 @@ public static class BundledTrust
 
         using var chain = new X509Chain();
         chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-        chain.ChainPolicy.CustomTrustStore = new X509Certificate2Collection(Roots.Cast<X509Certificate2>().ToArray());
+        chain.ChainPolicy.CustomTrustStore.Clear();
+        chain.ChainPolicy.CustomTrustStore.AddRange(new X509Certificate2Collection(Roots.Cast<X509Certificate2>().ToArray()));
         chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
         chain.ChainPolicy.DisableCertificateDownloads = false;
         chain.ChainPolicy.VerificationFlags = X509VerificationFlags.NoFlag;
 
         // Validate the full chain if extra intermediates are available, else the leaf alone.
-        var store = new X509Certificate2Collection(leaf);
-        if (extraChain != null) store.AddRange(extraChain);
-        chain.Build(new X509Certificate2(leaf));
+        if (extraChain != null)
+            chain.ChainPolicy.ExtraStore.AddRange(extraChain);
 
-        bool rooted = chain.ChainElements.Count > 1 &&
-                      chain.ChainStatus.All(s => s.Status != X509ChainStatusFlags.PartialChain);
+        bool built = chain.Build(new X509Certificate2(leaf));
+        bool untrusted = chain.ChainStatus.Any(s => (s.Status & X509ChainStatusFlags.UntrustedRoot) != 0) ||
+                         chain.ChainStatus.Any(s => (s.Status & X509ChainStatusFlags.PartialChain) != 0);
 
-        if (!rooted || chain.ChainStatus.Any(s => (s.Status & X509ChainStatusFlags.UntrustedRoot) != 0))
+        if (!built || untrusted || chain.ChainElements.Count <= 1)
         {
-            var issuer = leaf.IssuerName.Value ?? "";
+            var issuer = leaf.Issuer ?? "";
             issues.Add(new CertIssue(
                 leaf.Subject,
                 issuer,
@@ -78,14 +79,14 @@ public static class BundledTrust
         var now = DateTime.UtcNow;
         if (now < leaf.NotBefore || now > leaf.NotAfter)
         {
-            issues.Add(new CertIssue(leaf.Subject, leaf.Issuer, leaf.NotBefore.ToString("u"), leaf.NotAfter.ToString("u"),
+            issues.Add(new CertIssue(leaf.Subject, leaf.Issuer ?? "", leaf.NotBefore.ToString("u"), leaf.NotAfter.ToString("u"),
                 "Certificate is outside its validity window."));
         }
 
         // Hostname match (simple: SAN DNS entries; falls back to CN).
         if (!MatchesHost(leaf, host))
         {
-            issues.Add(new CertIssue(leaf.Subject, leaf.Issuer, leaf.NotBefore.ToString("u"), leaf.NotAfter.ToString("u"),
+            issues.Add(new CertIssue(leaf.Subject, leaf.Issuer ?? "", leaf.NotBefore.ToString("u"), leaf.NotAfter.ToString("u"),
                 $"Certificate does not cover host '{host}'."));
         }
 

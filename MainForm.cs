@@ -38,7 +38,6 @@ public sealed class MainForm : Form
 
     private int _active;
     private bool _switching;
-    private bool _quitting;
     private bool _closing;
 
     private sealed class TabSession
@@ -318,11 +317,11 @@ public sealed class MainForm : Form
     private void ApplyNavState()
     {
         var s = ActiveSession();
-        bool created = s is { Created: true, View: { } };
+        var view = s is { Created: true } ? s.View : null;
         bool loading = s != null && _tabStrip.Tabs.Count > _active && _tabStrip.Tabs[_active].Loading;
         _toolbar.SetNavState(
-            created && s!.View!.CanGoBack,
-            created && s.View!.CanGoForward,
+            view != null && view.CanGoBack,
+            view != null && view.CanGoForward,
             loading);
     }
 
