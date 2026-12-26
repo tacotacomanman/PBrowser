@@ -15,6 +15,7 @@ namespace PBrowser;
 public sealed class MainForm : Form
 {
     private const int WmNcLButtonDown = 0x00A1;
+    private const int WmNcHitTest = 0x0084;
     private const int HtCaption = 2;
     private const int ResizeBorder = 5;
 
@@ -67,7 +68,14 @@ public sealed class MainForm : Form
 
         Load += async (_, _) =>
         {
-            await EnsureEngineAsync();
+            try
+            {
+                await EnsureEngineAsync();
+            }
+            catch
+            {
+                return;
+            }
             if (!_switching) await NewTabAsync(activate: true, navigateHome: true);
         };
 
@@ -202,8 +210,17 @@ public sealed class MainForm : Form
         if (_engineReady) return;
         string dataDir = ConfigStore.WebViewDataDir(_baseDir, _cfg.Mode);
         var options = WebViewEnvironment.BuildOptions(_cfg);
-        _env = await CoreWebView2Environment.CreateAsync(null, dataDir, options);
-        _engineReady = true;
+        try
+        {
+            _env = await CoreWebView2Environment.CreateAsync(null, dataDir, options);
+            _engineReady = true;
+        }
+        catch (Exception ex)
+        {
+            ShowBanner("The WebView2 runtime is missing or could not start (" + ex.Message + "). " +
+                       "Run MicrosoftEdgeWebView2Setup.exe from this folder, then restart PBrowser.", error: true);
+            throw;
+        }
     }
 
     private async Task EnsureSessionAsync(TabSession s)
@@ -519,14 +536,10 @@ public sealed class MainForm : Form
             if (_settings.Visible) _cfg = _settings.ReadInto(_cfg);
             ConfigStore.Save(_baseDir, _cfg);
 
-            SuspendLayout();
-            DisposeAllSessions();
+            await CloseAllSessionsAndEnvironmentAsync();
             _cfg = ConfigStore.Load(_baseDir, next);
-            _engineReady = false;
-            _env = null;
             _settings.LoadFrom(_cfg);
             UpdateModeUi();
-            ResumeLayout(true);
 
             await EnsureEngineAsync();
             await NewTabAsync(activate: true, navigateHome: true);
@@ -763,6 +776,33 @@ public sealed class MainForm : Form
 
     protected override void WndProc(ref Message m)
     {
+        if (m.Msg == WmNcHitTest && WindowState == FormWindowState.Normal)
+        {
+            base.WndProc(ref m);
+            if ((int)m.Result == 1) // HTCLIENT
+            {
+                int lp = (int)m.LParam;
+                int sx = (short)(lp & 0xFFFF);
+                int sy = (short)((lp >> 16) & 0xFFFF);
+                Point p = PointToClient(new Point(sx, sy));
+                int w = ClientSize.Width;
+                int h = ClientSize.Height;
+                int b = ResizeBorder;
+                bool left = p.X < b, right = p.X >= w - b;
+                bool top = p.Y < b, bottom = p.Y >= h - b;
+                int hit = 0;
+                if (top && left) hit = 13;        // HTTOPLEFT
+                else if (top && right) hit = 14;  // HTTOPRIGHT
+                else if (bottom && left) hit = 16; // HTBOTTOMLEFT
+                else if (bottom && right) hit = 17; // HTBOTTOMRIGHT
+                else if (left) hit = 10;          // HTLEFT
+                else if (right) hit = 11;         // HTRIGHT
+                else if (top) hit = 12;           // HTTOP
+                else if (bottom) hit = 15;        // HTBOTTOM
+                if (hit != 0) m.Result = (IntPtr)hit;
+            }
+            return;
+        }
         if (m.Msg == WmNcLButtonDown && (int)m.WParam == HtCaption && WindowState == FormWindowState.Maximized)
         {
             // Chrome restores a maximized window when its tab strip is dragged.
