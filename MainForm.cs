@@ -253,7 +253,7 @@ public sealed class MainForm : Form
         catch (Exception ex)
         {
             ShowBanner("The WebView2 runtime is missing or could not start (" + ex.Message + "). " +
-                       "Run MicrosoftEdgeWebView2Setup.exe from this folder, then restart Taco Browser.", error: true);
+                       "Run MicrosoftEdgeWebView2Setup.exe from this folder, then restart " + Theme.AppName + ".", error: true);
             throw;
         }
     }
@@ -333,7 +333,7 @@ public sealed class MainForm : Form
             if (item == null) return;
             item.Title = string.IsNullOrEmpty(core.DocumentTitle) ? "New Tab" : core.DocumentTitle;
             _tabStrip.Invalidate();
-            if (IsActive(s)) Text = $"{item.Title} - Taco Browser";
+            if (IsActive(s)) Text = $"{item.Title} - {Theme.AppName}";
         };
 
         core.SourceChanged += (_, _) =>
@@ -421,7 +421,7 @@ public sealed class MainForm : Form
         var s = _sessions[index];
         ActivateTabView(s);
         var item = _tabStrip.Tabs[index];
-        Text = $"{item.Title} - Taco Browser";
+        Text = $"{item.Title} - {Theme.AppName}";
         _toolbar.Omnibox.Url = item.IsNewTabPage && s.View == null ? "" : item.Url;
         ApplyNavState();
 
@@ -779,7 +779,7 @@ public sealed class MainForm : Form
 
         menu.Items.Add(new ToolStripSeparator());
 
-        var about = menu.Items.Add("About Taco Browser…");
+        var about = menu.Items.Add("About " + Theme.AppName + "…");
         about.Click += (_, _) => ShowAbout();
 
         var exit = menu.Items.Add("Exit");
