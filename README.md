@@ -1,12 +1,15 @@
-# PBrowser
+# Taco Browser
 
-Portable Windows browser shell (WebView2 / Chromium) with two isolated trust profiles,
+Personal build of the portable Windows browser shell (WebView2 / Chromium) with two isolated trust profiles,
 built-in DoH/DoT resolution, proxy/PAC overrides and connection diagnostics. Runs from any
 user-writable folder such as `%LOCALAPPDATA%\PBrowser`; no installer, no admin.
 
+The executable is still `PBrowser.exe`, so existing folders and shortcuts keep working.
+
 ## Features
 
-- **Chrome-style UI** — custom tab strip, omnibox, navigation toolbar, one-click trust-mode chip.
+- **Taco Browser chrome** — custom tab strip, omnibox, navigation toolbar, one-click trust-mode
+  chip, warm personal new-tab page and app icon.
 - **Compatibility mode** — uses the Windows certificate store, so a network's TLS-inspecting
   proxy root that is installed by the machine is trusted and HTTPS sites load cleanly.
 - **Detection mode** — validates the served certificate chain against a bundled Mozilla root

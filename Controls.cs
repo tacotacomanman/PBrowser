@@ -33,6 +33,7 @@ public sealed class ToolbarButton : Control
     public Color GlyphColor { get; set; } = Theme.Text;
     public Color HoverBackColor { get; set; } = Theme.Hover;
     public Color HoverGlyphColor { get; set; } = Color.Empty;
+    public Color? SurfaceColor { get; set; }
     public int HoverRadius { get; set; } = 16;
 
     public ToolbarButton()
@@ -58,7 +59,7 @@ public sealed class ToolbarButton : Control
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(Parent?.BackColor ?? BackColor);
+        g.Clear(SurfaceColor ?? Parent?.BackColor ?? BackColor);
 
         bool hot = Enabled && (_hover || _down);
         if (hot)

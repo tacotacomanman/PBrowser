@@ -97,7 +97,7 @@ public static class ConfigStore
     public static string NewTabUrl(string baseDir, TrustMode mode)
     {
         string path = LocalPagePath(baseDir, mode);
-        if (!File.Exists(path))
+        if (!File.Exists(path) || File.ReadAllText(path) != NewTabPage.Html)
             File.WriteAllText(path, NewTabPage.Html);
         return new Uri(path).AbsoluteUri;
     }

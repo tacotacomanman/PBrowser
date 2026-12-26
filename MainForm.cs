@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -18,6 +19,9 @@ public sealed class MainForm : Form
     private const int WmNcHitTest = 0x0084;
     private const int HtCaption = 2;
     private const int ResizeBorder = 5;
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
     private readonly string _baseDir;
     private ProfileConfig _cfg;
@@ -36,6 +40,7 @@ public sealed class MainForm : Form
     private readonly ToolbarButton _bannerClose = new();
     private readonly Panel _contentHost = new();
     private readonly SettingsPanel _settings = new();
+    private readonly ToolbarButton _settingsClose = new();
 
     private int _active;
     private bool _switching;
@@ -54,7 +59,8 @@ public sealed class MainForm : Form
         _baseDir = baseDir;
         _cfg = ConfigStore.Load(baseDir, TrustMode.Compatibility);
 
-        Text = "PBrowser";
+        Text = Theme.AppName;
+        Icon = Theme.AppIcon;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(1280, 860);
@@ -65,6 +71,7 @@ public sealed class MainForm : Form
         Padding = new Padding(ResizeBorder, ResizeBorder, ResizeBorder, ResizeBorder);
 
         BuildLayout();
+        UpdateModeUi();
 
         Load += async (_, _) =>
         {
@@ -161,6 +168,17 @@ public sealed class MainForm : Form
         _settings.DiagnosticsRequested += RunDiagnosticsAsync;
         _frame.Controls.Add(_settings);
 
+        _settingsClose.Glyph = "\uE8BB";
+        _settingsClose.GlyphSize = 7.5f;
+        _settingsClose.Size = new Size(28, 28);
+        _settingsClose.HoverRadius = 14;
+        _settingsClose.SurfaceColor = Theme.PanelBg;
+        _settingsClose.TabStop = false;
+        _settingsClose.Visible = false;
+        _settingsClose.Click += (_, _) => HideSettings();
+        _frame.Controls.Add(_settingsClose);
+        _settingsClose.BringToFront();
+
         _closeButton.BringToFront();
         _maxButton.BringToFront();
         _minButton.BringToFront();
@@ -188,6 +206,9 @@ public sealed class MainForm : Form
         int bodyH = Math.Max(0, h - bodyY);
         _contentHost.SetBounds(0, bodyY, Math.Max(0, w - settingsW), bodyH);
         _settings.SetBounds(Math.Max(0, w - settingsW), bodyY, settingsW, bodyH);
+        _settingsClose.Visible = _settings.Visible;
+        _settingsClose.Location = new Point(Math.Max(0, w - 42), bodyY + 10);
+        if (_settings.Visible) _settingsClose.BringToFront();
 
         _closeButton.Location = new Point(Math.Max(0, w - 46), 0);
         _maxButton.Location = new Point(Math.Max(0, _closeButton.Left - 46), 0);
@@ -201,6 +222,20 @@ public sealed class MainForm : Form
     {
         base.OnResize(e);
         LayoutMain();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        try
+        {
+            // Windows 11 rounds the frameless window; older Windows ignores the attribute.
+            int preference = 2; // DWMWCP_ROUND
+            DwmSetWindowAttribute(Handle, 33, ref preference, sizeof(int));
+        }
+        catch
+        {
+        }
     }
 
     // ------------------------------------------------------------------ engine
@@ -218,7 +253,7 @@ public sealed class MainForm : Form
         catch (Exception ex)
         {
             ShowBanner("The WebView2 runtime is missing or could not start (" + ex.Message + "). " +
-                       "Run MicrosoftEdgeWebView2Setup.exe from this folder, then restart PBrowser.", error: true);
+                       "Run MicrosoftEdgeWebView2Setup.exe from this folder, then restart Taco Browser.", error: true);
             throw;
         }
     }
@@ -298,7 +333,7 @@ public sealed class MainForm : Form
             if (item == null) return;
             item.Title = string.IsNullOrEmpty(core.DocumentTitle) ? "New Tab" : core.DocumentTitle;
             _tabStrip.Invalidate();
-            if (IsActive(s)) Text = $"{item.Title} - PBrowser";
+            if (IsActive(s)) Text = $"{item.Title} - Taco Browser";
         };
 
         core.SourceChanged += (_, _) =>
@@ -386,7 +421,7 @@ public sealed class MainForm : Form
         var s = _sessions[index];
         ActivateTabView(s);
         var item = _tabStrip.Tabs[index];
-        Text = $"{item.Title} - PBrowser";
+        Text = $"{item.Title} - Taco Browser";
         _toolbar.Omnibox.Url = item.IsNewTabPage && s.View == null ? "" : item.Url;
         ApplyNavState();
 
@@ -544,6 +579,10 @@ public sealed class MainForm : Form
             await EnsureEngineAsync();
             await NewTabAsync(activate: true, navigateHome: true);
         }
+        catch (Exception ex)
+        {
+            ShowBanner("Could not switch trust mode: " + ex.Message, error: true);
+        }
         finally
         {
             Cursor = Cursors.Default;
@@ -622,13 +661,20 @@ public sealed class MainForm : Form
 
     private async Task SaveSettingsAsync()
     {
-        _cfg = _settings.ReadInto(_cfg);
-        ConfigStore.Save(_baseDir, _cfg);
-        BannerInfo("Profile saved. Restarting the browser engine to apply the network settings…");
-        await CloseAllSessionsAndEnvironmentAsync();
-        _settings.LoadFrom(_cfg);
-        UpdateModeUi();
-        await NewTabAsync(activate: true, navigateHome: true);
+        try
+        {
+            _cfg = _settings.ReadInto(_cfg);
+            ConfigStore.Save(_baseDir, _cfg);
+            BannerInfo("Profile saved. Restarting the browser engine to apply the network settings…");
+            await CloseAllSessionsAndEnvironmentAsync();
+            _settings.LoadFrom(_cfg);
+            UpdateModeUi();
+            await NewTabAsync(activate: true, navigateHome: true);
+        }
+        catch (Exception ex)
+        {
+            ShowBanner("Could not apply settings: " + ex.Message, error: true);
+        }
     }
 
     private async void ClearSession()
@@ -701,7 +747,14 @@ public sealed class MainForm : Form
 
     private void ShowMenu()
     {
-        var menu = new ContextMenuStrip { Font = Theme.UiFont() };
+        var menu = new ContextMenuStrip
+        {
+            Font = Theme.UiFont(9.5f),
+            Renderer = new ToolStripProfessionalRenderer(new ChromeColorTable()),
+            ShowImageMargin = false,
+            Padding = new Padding(4),
+            DropShadowEnabled = true
+        };
         var net = menu.Items.Add("Network && trust");
         net.Click += (_, _) => ToggleSettings();
 
@@ -726,10 +779,19 @@ public sealed class MainForm : Form
 
         menu.Items.Add(new ToolStripSeparator());
 
+        var about = menu.Items.Add("About Taco Browser…");
+        about.Click += (_, _) => ShowAbout();
+
         var exit = menu.Items.Add("Exit");
         exit.Click += (_, _) => Close();
 
-        menu.Show(_toolbar.Menu, new Point(0, _toolbar.Menu.Height + 4));
+        menu.Show(_toolbar.Menu, new Point(_toolbar.Menu.Width, _toolbar.Menu.Height + 4), ToolStripDropDownDirection.BelowLeft);
+    }
+
+    private void ShowAbout()
+    {
+        using var dialog = new AboutDialog();
+        dialog.ShowDialog(this);
     }
 
     private void ToggleSettings()
@@ -835,6 +897,22 @@ public sealed class MainForm : Form
 
     private void OnFormKeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.KeyCode == Keys.Escape)
+        {
+            if (_settings.Visible)
+            {
+                HideSettings();
+                e.Handled = true;
+                return;
+            }
+            if (ActiveSession() is { Created: true, View: { } v } &&
+                _tabStrip.Tabs.Count > _active && _tabStrip.Tabs[_active].Loading)
+            {
+                v.CoreWebView2.Stop();
+                e.Handled = true;
+                return;
+            }
+        }
         if (e.Control && e.KeyCode == Keys.T) { _ = NewTabAsync(true, true); e.Handled = true; }
         else if (e.Control && e.KeyCode == Keys.W) { _ = CloseTab(_active); e.Handled = true; }
         else if (e.Control && e.KeyCode == Keys.L) { _toolbar.Omnibox.FocusUrl(); e.Handled = true; }
