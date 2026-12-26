@@ -1,0 +1,51 @@
+name: Build portable browser
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish self-contained portable build
+        run: dotnet publish PBrowser.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+
+      - name: Download Evergreen WebView2 Bootstrapper (best effort)
+        shell: pwsh
+        run: |
+          try {
+            Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124701' -OutFile publish\MicrosoftEdgeWebView2Setup.exe
+          } catch {
+            Write-Warning "Bootstrapper download failed: $_"
+          }
+
+      - name: Assemble portable folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist\PBrowser | Out-Null
+          Copy-Item publish\PBrowser.exe dist\PBrowser\
+          if (Test-Path publish\MicrosoftEdgeWebView2Setup.exe) {
+            Copy-Item publish\MicrosoftEdgeWebView2Setup.exe dist\PBrowser\
+          }
+          Copy-Item README.md dist\PBrowser\
+          Copy-Item -Recurse assets dist\PBrowser\assets
+
+      - name: Zip artifact
+        shell: pwsh
+        run: Compress-Archive -Path dist\PBrowser\* -DestinationPath PBrowser-win-x64-portable.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PBrowser-win-x64-portable
+          path: PBrowser-win-x64-portable.zip

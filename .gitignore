@@ -1,0 +1,6 @@
+bin/
+obj/
+publish/
+dist/
+*.zip
+profiles/
